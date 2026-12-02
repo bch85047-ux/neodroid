@@ -14,30 +14,48 @@ on:
 jobs:
   build-ipa:
     runs-on: macos-latest
+    timeout-minutes: 120
     steps:
       - uses: actions/checkout@v4
 
       - name: 安装 XcodeGen
         run: brew install xcodegen
 
-      - name: 下载 ART 产物
+      - name: 下载 Android 17 AOSP GSI
         run: |
-          curl -L -o art_assets.tar.gz https://github.com/bch85047-ux/neodroid/releases/download/v0.4.0-art-assets/art_assets.tar.gz
-          tar -xzf art_assets.tar.gz -C assets
-          ls -la assets/art/lib64/libart.so
+          set -euo pipefail
+          GSI_URL="https://dl.google.com/developers/android/cinnamonbun/images/gsi/aosp_arm64-exp-CP2A.260605.012-15430684-8e545e1e.zip"
+          echo "下载 Android 17 AOSP GSI..."
+          for i in {1..5}; do
+            curl -L -C - -o aosp_gsi.zip "$GSI_URL" && break
+            echo "重试第 $i 次..."
+            sleep 10
+          done
+          echo "解压 GSI..."
+          unzip -o aosp_gsi.zip
+          # 查找 system.img 和 vendor.img
+          find . -name "system.img" -o -name "vendor.img" -o -name "product.img" | head -10
+          # 复制到 assets
+          mkdir -p assets/gsi
+          cp system.img assets/gsi/ 2>/dev/null || true
+          cp vendor.img assets/gsi/ 2>/dev/null || true
+          cp product.img assets/gsi/ 2>/dev/null || true
+          ls -la assets/gsi/
 
       - name: 安装 XcodeGen
         run: brew install xcodegen
 
-      - name: 验证 ART 产物
+      - name: 验证 GSI 镜像
         run: |
-          if [ ! -f assets/art/lib64/libart.so ]; then
-            echo "缺少 assets/art/lib64/libart.so"
+          if [ ! -f assets/gsi/system.img ]; then
+            echo "缺少 system.img"
             exit 1
           fi
-          echo "ART 产物就位:"
-          du -sh assets/art/
-          ls -la assets/art/lib64/libart.so
+          echo "GSI 镜像就位:"
+          ls -la assets/gsi/
+
+      - name: 安装 XcodeGen
+        run: brew install xcodegen
 
       - name: 生成 Xcode 工程
         run: xcodegen generate --spec project.yml
@@ -58,23 +76,15 @@ jobs:
             CONFIGURATION_BUILD_DIR="$PWD/build" \
             build 2>&1 | tee build.log | tail -30
 
-      - name: 调试：列出 .app 包内容
+      - name: 验证 GSI 已打包进 .app
         run: |
-          echo "=== .app 包结构 ==="
-          find build/NeoDroid.app -type f -name "*.so" | head -20
-          echo "=== 完整结构 ==="
-          ls -laR build/NeoDroid.app/ | head -100
-
-      - name: 验证 ART 已打包进 .app
-        run: |
-          # 尝试多个可能的路径
-          ART_PATH=$(find build/NeoDroid.app -name "libart.so" -type f | head -1)
-          if [ -z "$ART_PATH" ]; then
-            echo "ART 未打包进 .app"
+          if [ ! -f build/NeoDroid.app/assets/gsi/system.img ]; then
+            echo "GSI 未打包进 .app"
+            ls -la build/NeoDroid.app/assets/
             exit 1
           fi
-          echo "ART 已打包: $ART_PATH"
-          ls -la "$ART_PATH"
+          echo "GSI 已打包:"
+          ls -la build/NeoDroid.app/assets/gsi/
 
       - name: 打包 IPA
         run: |
