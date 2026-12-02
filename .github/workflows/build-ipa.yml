@@ -20,6 +20,15 @@ jobs:
       - name: 安装 XcodeGen
         run: brew install xcodegen
 
+      - name: 下载 ART 产物
+        run: |
+          curl -L -o art_assets.tar.gz https://github.com/bch85047-ux/neodroid/releases/download/v0.4.0-art-assets/art_assets.tar.gz
+          tar -xzf art_assets.tar.gz -C assets
+          ls -la assets/art/lib64/libart.so
+
+      - name: 安装 XcodeGen
+        run: brew install xcodegen
+
       - name: 验证 ART 产物
         run: |
           if [ ! -f assets/art/lib64/libart.so ]; then
