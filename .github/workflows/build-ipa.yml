@@ -1,0 +1,81 @@
+name: Build NeoDroid IPA
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - 'ios/**'
+      - 'runtime/**'
+      - 'assets/**'
+      - 'project.yml'
+      - '.github/workflows/build-ipa.yml'
+
+jobs:
+  build-ipa:
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: 安装 XcodeGen
+        run: brew install xcodegen
+
+      - name: 验证 ART 产物
+        run: |
+          if [ ! -f assets/art/lib64/libart.so ]; then
+            echo "缺少 assets/art/lib64/libart.so"
+            exit 1
+          fi
+          echo "ART 产物就位:"
+          du -sh assets/art/
+          ls -la assets/art/lib64/libart.so
+
+      - name: 生成 Xcode 工程
+        run: xcodegen generate --spec project.yml
+
+      - name: 编译 ARM64 iOS（无签名）
+        run: |
+          set -o pipefail
+          xcodebuild \
+            -project NeoDroid.xcodeproj \
+            -scheme NeoDroid \
+            -configuration Release \
+            -sdk iphoneos \
+            -arch arm64 \
+            ONLY_ACTIVE_ARCH=YES \
+            CODE_SIGNING_ALLOWED=NO \
+            CODE_SIGNING_REQUIRED=NO \
+            CODE_SIGN_IDENTITY="" \
+            CONFIGURATION_BUILD_DIR="$PWD/build" \
+            build 2>&1 | tee build.log | tail -30
+
+      - name: 验证 ART 已打包进 .app
+        run: |
+          if [ ! -f build/NeoDroid.app/art/lib64/libart.so ]; then
+            echo "ART 未打包进 .app"
+            ls -la build/NeoDroid.app/
+            exit 1
+          fi
+          echo "ART 已打包:"
+          ls -la build/NeoDroid.app/art/lib64/libart.so
+
+      - name: 打包 IPA
+        run: |
+          mkdir -p build/Payload
+          cp -r build/NeoDroid.app build/Payload/
+          cd build
+          zip -qr NeoDroid-unsigned.ipa Payload
+          ls -la NeoDroid-unsigned.ipa
+
+      - name: 上传 IPA artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: NeoDroid-unsigned.ipa
+          path: build/NeoDroid-unsigned.ipa
+
+      - name: 上传构建日志（排错）
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: build-log
+          path: build.log
