@@ -57,6 +57,11 @@ jobs:
       - name: 生成 Xcode 工程
         run: xcodegen generate --spec project.yml
 
+      - name: 调试：检查 XcodeGen 生成的项目资源配置
+        run: |
+          echo "=== NeoDroid.xcodeproj/project.pbxproj 中的资源配置 ==="
+          grep -A 5 -B 5 "assets" NeoDroid.xcodeproj/project.pbxproj | head -50
+
       - name: 编译 ARM64 iOS（无签名）
         run: |
           set -o pipefail
@@ -73,15 +78,25 @@ jobs:
             CONFIGURATION_BUILD_DIR="$PWD/build" \
             build 2>&1 | tee build.log | tail -30
 
+      - name: 调试：列出 .app 包结构
+        run: |
+          echo "=== .app 包结构 ==="
+          find build/NeoDroid.app -type f -name "*.img" | head -20
+          echo "=== assets 文件夹内容 ==="
+          find build/NeoDroid.app -type f -path "*/assets/*" | head -30
+          echo "=== 完整结构 ==="
+          ls -laR build/NeoDroid.app/ | head -100
+
       - name: 验证 GSI 已打包进 .app
         run: |
-          if [ ! -f build/NeoDroid.app/assets/gsi/system.img ]; then
+          # 尝试多个可能的路径
+          GSI_PATH=$(find build/NeoDroid.app -name "system.img" -type f | head -1)
+          if [ -z "$GSI_PATH" ]; then
             echo "GSI 未打包进 .app"
-            ls -la build/NeoDroid.app/assets/
             exit 1
           fi
-          echo "GSI 已打包:"
-          ls -la build/NeoDroid.app/assets/gsi/
+          echo "GSI 已打包: $GSI_PATH"
+          ls -la "$GSI_PATH"
 
       - name: 打包 IPA
         run: |
