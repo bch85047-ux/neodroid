@@ -1,0 +1,5 @@
+build/
+assets/art/
+assets/gsi/
+*.o
+*.a
