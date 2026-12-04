@@ -2,7 +2,6 @@
 #ifndef NEODROID_VM_H
 #define NEODROID_VM_H
 
-#include <jni.h>
 #include <string>
 #include <vector>
 
@@ -38,8 +37,8 @@ public:
     // 通过包名启动 Activity
     int start_activity(const std::string& package, const std::string& activity);
     
-    // 获取 JNIEnv
-    JNIEnv* get_env() const { return env_; }
+    // 获取 JNIEnv（不透明指针，避免依赖 NDK jni.h）
+    void* get_env() const { return env_; }
     
     // 检查是否初始化
     bool is_initialized() const { return initialized_; }
@@ -50,7 +49,7 @@ public:
 private:
     void* libart_handle_ = nullptr;
     JavaVM* jvm_ = nullptr;
-    JNIEnv* env_ = nullptr;
+    void* env_ = nullptr;
     bool initialized_ = false;
 };
 
