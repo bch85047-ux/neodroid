@@ -29,6 +29,14 @@ targets:
           - "Info.plist"
           - "NeoDroid.entitlements"
       - path: runtime/src
+        excludes:
+          # Linux 构建用的 Metal stub（Apple 平台用 gpu_metal.mm）
+          - "gpu_metal_stub.cpp"
+          # 依赖 NDK jni.h，尚未接入 iOS 流程
+          - "vm_manager.cpp"
+          - "dexloader.cpp"
+          # Linux/PoC 专用
+          - "guest_c.c"
       - path: runtime/include
       - path: assets
         buildPhase: resources
