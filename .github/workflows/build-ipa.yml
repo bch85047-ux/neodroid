@@ -14,13 +14,27 @@ on:
 jobs:
   build-ipa:
     runs-on: macos-latest
+<<<<<<< HEAD
+=======
     timeout-minutes: 180
+>>>>>>> df532ff1d96d13d14395b569ebf873580a507e70
     steps:
       - uses: actions/checkout@v4
 
       - name: 安装 XcodeGen
         run: brew install xcodegen
 
+<<<<<<< HEAD
+      - name: 验证 ART 产物
+        run: |
+          if [ ! -f assets/art/lib64/libart.so ]; then
+            echo "缺少 assets/art/lib64/libart.so"
+            exit 1
+          fi
+          echo "ART 产物就位:"
+          du -sh assets/art/
+          ls -la assets/art/lib64/libart.so
+=======
       - name: 下载 Android 17 AOSP GSI
         run: |
           set -euo pipefail
@@ -53,15 +67,19 @@ jobs:
           fi
           echo "GSI 镜像就位:"
           ls -la assets/gsi/
+>>>>>>> df532ff1d96d13d14395b569ebf873580a507e70
 
       - name: 生成 Xcode 工程
         run: xcodegen generate --spec project.yml
 
+<<<<<<< HEAD
+=======
       - name: 调试：检查 XcodeGen 生成的项目资源配置
         run: |
           echo "=== NeoDroid.xcodeproj/project.pbxproj 中的资源配置 ==="
           grep -A 5 -B 5 "assets" NeoDroid.xcodeproj/project.pbxproj | head -50
 
+>>>>>>> df532ff1d96d13d14395b569ebf873580a507e70
       - name: 编译 ARM64 iOS（无签名）
         run: |
           set -o pipefail
@@ -78,6 +96,17 @@ jobs:
             CONFIGURATION_BUILD_DIR="$PWD/build" \
             build 2>&1 | tee build.log | tail -30
 
+<<<<<<< HEAD
+      - name: 验证 ART 已打包进 .app
+        run: |
+          if [ ! -f build/NeoDroid.app/art/lib64/libart.so ]; then
+            echo "ART 未打包进 .app"
+            ls -la build/NeoDroid.app/
+            exit 1
+          fi
+          echo "ART 已打包:"
+          ls -la build/NeoDroid.app/art/lib64/libart.so
+=======
       - name: 调试：列出 .app 包结构
         run: |
           echo "=== .app 包结构 ==="
@@ -97,6 +126,7 @@ jobs:
           fi
           echo "GSI 已打包: $GSI_PATH"
           ls -la "$GSI_PATH"
+>>>>>>> df532ff1d96d13d14395b569ebf873580a507e70
 
       - name: 打包 IPA
         run: |
