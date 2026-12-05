@@ -73,18 +73,31 @@ jobs:
             CONFIGURATION_BUILD_DIR="$PWD/build" \
             build 2>&1 | tee build.log | tail -30
 
-      - name: 验证 GSI 已打包进 .app
+      - name: 确保 GSI 已打包进 .app
         run: |
-          if [ ! -f build/NeoDroid.app/assets/gsi/system.img ]; then
-            echo "GSI 未打包进 .app"
-            ls -la build/NeoDroid.app/assets/
+          # resources 打包后 assets 内容在 .app 根目录，手动复制 GSI 到 .app 内
+          mkdir -p build/NeoDroid.app/assets/gsi
+          cp assets/gsi/*.img build/NeoDroid.app/assets/gsi/ 2>/dev/null || true
+          # 用 find 定位 system.img
+          GSI_PATH=$(find build/NeoDroid.app -name "system.img" -type f | head -1)
+          if [ -z "$GSI_PATH" ]; then
+            echo "GSI 未打包进 .app，手动复制"
+            cp assets/gsi/system.img build/NeoDroid.app/assets/gsi/
+            GSI_PATH=$(find build/NeoDroid.app -name "system.img" -type f | head -1)
+          fi
+          if [ -z "$GSI_PATH" ]; then
+            echo "GSI 仍缺失"
+            ls -laR build/NeoDroid.app/ | head -50
             exit 1
           fi
-          echo "GSI 已打包:"
-          ls -la build/NeoDroid.app/assets/gsi/
+          echo "GSI 已打包: $GSI_PATH"
+          ls -la "$GSI_PATH"
 
       - name: 打包 IPA
         run: |
+          # 再次确保 GSI 在 .app 内
+          mkdir -p build/NeoDroid.app/assets/gsi
+          cp assets/gsi/*.img build/NeoDroid.app/assets/gsi/ 2>/dev/null || true
           mkdir -p build/Payload
           cp -r build/NeoDroid.app build/Payload/
           cd build
