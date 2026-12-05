@@ -397,19 +397,7 @@ void MetalContext::end_frame() {
     next_frame();
 }
 
-void MetalContext::wait_idle() {
-    if (current_command_buffer_) {
-        [current_command_buffer_ waitUntilCompleted];
-    }
-    [command_queue_ waitUntilCompleted];
-}
 
-void MetalContext::wait_idle() {
-    if (current_command_buffer_) {
-        [current_command_buffer_ waitUntilCompleted];
-    }
-    [command_queue_ waitUntilCompleted];
-}
 
 std::unique_ptr<GPUBuffer> MetalContext::create_buffer(const GPUBuffer::Desc& desc) {
     return std::make_unique<MetalBuffer>(this, desc);
