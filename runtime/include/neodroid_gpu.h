@@ -13,15 +13,6 @@
 namespace neodroid {
 namespace gpu {
 
-// Forward declarations
-struct GPUContext;
-struct GPUCommandBuffer;
-struct GPUBuffer;
-struct GPUTexture;
-struct GPUPipeline;
-struct GPUSampler;
-struct GPUShaderModule;
-
 // GPU backend types
 enum class GPUBackend {
     Unknown = 0,
@@ -42,6 +33,9 @@ enum class PixelFormat : uint32_t {
     RGBA16_FLOAT = 12,
     R32_FLOAT = 20,
     RG32_FLOAT = 21,
+    RGBA16_FLOAT = 22,
+    R32_FLOAT = 21,
+    RG32_FLOAT = 22,
     RGBA32_FLOAT = 22,
     D24_UNORM_S8_UINT = 30,
     D32_FLOAT = 31,
@@ -85,7 +79,7 @@ enum class PrimitiveTopology : uint32_t {
     LineStrip = 2,
     TriangleList = 3,
     TriangleStrip = 4,
-    TriangleFan = 5,
+    TriangleFan = 4,
 };
 
 // Cull mode
@@ -114,7 +108,7 @@ enum class CompareOp : uint32_t {
     Always = 7,
 };
 
-// Blend factors
+// Blend factors (fixed unique values)
 enum class BlendFactor : uint32_t {
     Zero = 0,
     One = 1,
@@ -122,15 +116,15 @@ enum class BlendFactor : uint32_t {
     OneMinusSrcColor = 3,
     DstColor = 4,
     OneMinusDstColor = 5,
-    SrcAlpha = 5,
-    OneMinusSrcAlpha = 6,
-    DstAlpha = 6,
-    OneMinusDstAlpha = 7,
-    ConstantColor = 7,
-    OneMinusConstantColor = 8,
-    ConstantAlpha = 8,
-    OneMinusConstantAlpha = 9,
-    SrcAlphaSaturate = 9,
+    SrcAlpha = 6,
+    OneMinusSrcAlpha = 7,
+    DstAlpha = 8,
+    OneMinusDstAlpha = 9,
+    ConstantColor = 10,
+    OneMinusConstantColor = 11,
+    ConstantAlpha = 12,
+    OneMinusConstantAlpha = 13,
+    SrcAlphaSaturate = 14,
 };
 
 // Blend operations
@@ -152,13 +146,41 @@ enum class ColorComponent : uint32_t {
     RGBA = R | G | B | A,
 };
 
-// GPU resource base class
+// Logic operations (fixed duplicate AndReverse)
+enum class LogicOp : uint32_t {
+    Clear = 0,
+    And = 1,
+    AndReverse = 2,
+    Copy = 3,
+    AndInvert = 4,
+    NoOp = 5,
+    Xor = 6,
+    Or = 7,
+    Nor = 8,
+    Equiv = 9,
+    Invert = 10,
+    CopyInverted = 11,
+    OrInvert = 11,
+    Nand = 12,
+    Set = 13,
+};
+
+// GPU object base class
 class GPUObject {
 public:
     virtual ~GPUObject() = default;
     virtual uint64_t get_handle() const = 0;
     virtual void destroy() = 0;
 };
+
+// Forward declarations for implementation classes
+class GPUContext;
+class GPUCommandBuffer;
+class GPUBuffer;
+class GPUTexture;
+class GPUShaderModule;
+class GPUPipeline;
+class GPUSampler;
 
 // GPU Context - main entry point
 class GPUContext {
@@ -168,6 +190,7 @@ public:
         bool enable_validation = false;
         bool enable_debug_markers = false;
         uint32_t max_frames_in_flight = 3;
+        Config() = default;
     };
 
     static std::unique_ptr<GPUContext> create(const Config& config = {});
@@ -216,10 +239,6 @@ public:
     virtual std::unique_ptr<GPUSampler> create_sampler(const GPUSampler::Desc& desc) = 0;
     virtual std::unique_ptr<GPUCommandBuffer> create_command_buffer() = 0;
 
-    // Resource management
-    virtual void wait_idle() = 0;
-    virtual void set_resource_name(uint64_t handle, std::string_view name) = 0;
-
     // Memory stats
     struct MemoryStats {
         uint64_t allocated = 0;
@@ -235,66 +254,54 @@ public:
 };
 
 // GPU Buffer
-class GPUBuffer : public GPUObject {
+class GPUBuffer {
 public:
     struct Desc {
         uint64_t size = 0;
-        BufferUsage usage = BufferUsage::None;
+        uint32_t usage = 0;
         bool mapped = false;
         bool coherent = false;
     };
 
     static std::unique_ptr<GPUBuffer> create(GPUContext* ctx, const Desc& desc);
-
+    virtual ~GPUBuffer() = default;
     virtual void* map() = 0;
     virtual void unmap() = 0;
-    virtual void flush(uint64_t offset = 0, uint64_t size = UINT64_MAX) = 0;
-    virtual void invalidate(uint64_t offset = 0, uint64_t size = UINT64_MAX) = 0;
-    virtual void write(const void* data, uint64_t offset, uint64_t size) = 0;
-    virtual void read(void* data, uint64_t offset, uint64_t size) = 0;
-    virtual uint64_t get_size() const = 0;
-    virtual uint64_t get_device_address() const = 0;
 };
 
 // GPU Texture
-class GPUTexture : public GPUObject {
+class GPUTexture {
 public:
     struct Desc {
-        uint32_t width = 1;
-        uint32_t height = 1;
+        uint32_t width = 0;
+        uint32_t height = 0;
         uint32_t depth = 1;
         uint32_t mip_levels = 1;
         uint32_t array_layers = 1;
         PixelFormat format = PixelFormat::RGBA8_UNORM;
-        TextureUsage usage = TextureUsage::Sampled;
+        uint32_t usage = 0;
         uint32_t sample_count = 1;
-        bool generate_mipmaps = false;
     };
 
     static std::unique_ptr<GPUTexture> create(GPUContext* ctx, const Desc& desc);
-
-    virtual void* map() = 0;
-    virtual void unmap() = 0;
-    virtual void write(const void* data, uint32_t layer = 0, uint32_t mip_level = 0) = 0;
-    virtual void read(void* data, uint32_t layer = 0, uint32_t mip_level = 0) = 0;
-    virtual void generate_mipmaps() = 0;
-    virtual void transition_layout(TextureUsage old_usage, TextureUsage new_usage) = 0;
+    virtual ~GPUTexture() = default;
 };
 
 // GPU Shader Module
-class GPUShaderModule : public GPUObject {
+class GPUShaderModule {
 public:
     struct Desc {
-        std::vector<uint32_t> spirv;  // SPIR-V bytecode
-        ShaderStage stage = ShaderStage::Vertex;
+        std::vector<uint32_t> spirv;
+        uint32_t stage = 0;
         std::string entry_point = "main";
     };
 
     static std::unique_ptr<GPUShaderModule> create(GPUContext* ctx, const Desc& desc);
+    virtual ~GPUShaderModule() = default;
 };
 
 // GPU Sampler
-class GPUSampler : public GPUObject {
+class GPUSampler {
 public:
     struct Desc {
         enum class Filter { Nearest, Linear };
@@ -303,9 +310,11 @@ public:
 
         Filter min_filter = Filter::Linear;
         Filter mag_filter = Filter::Linear;
+        enum class AddressMode { Repeat, MirroredRepeat, ClampToEdge, ClampToBorder, MirrorClampToEdge };
         AddressMode address_mode_u = AddressMode::Repeat;
         AddressMode address_mode_v = AddressMode::Repeat;
         AddressMode address_mode_w = AddressMode::Repeat;
+        enum class BorderColor { TransparentBlack, OpaqueBlack, OpaqueWhite };
         BorderColor border_color = BorderColor::TransparentBlack;
         float min_lod = 0.0f;
         float max_lod = 1000.0f;
@@ -316,10 +325,11 @@ public:
     };
 
     static std::unique_ptr<GPUSampler> create(GPUContext* ctx, const Desc& desc);
+    virtual ~GPUSampler() = default;
 };
 
 // GPU Pipeline
-class GPUPipeline : public GPUObject {
+class GPUPipeline {
 public:
     struct VertexInput {
         struct Attribute {
@@ -339,21 +349,21 @@ public:
 
     struct ColorBlendAttachment {
         bool blend_enable = false;
-        BlendFactor src_color_blend_factor = BlendFactor::One;
-        BlendFactor dst_color_blend_factor = BlendFactor::Zero;
-        BlendOp color_blend_op = BlendOp::Add;
-        BlendFactor src_alpha_blend_factor = BlendFactor::One;
-        BlendFactor dst_alpha_blend_factor = BlendFactor::Zero;
-        BlendOp alpha_blend_op = BlendOp::Add;
-        ColorComponent color_write_mask = ColorComponent::RGBA;
+        uint32_t src_color_blend_factor = 1;
+        uint32_t dst_color_blend_factor = 0;
+        uint32_t color_blend_op = 0;
+        uint32_t src_alpha_blend_factor = 1;
+        uint32_t dst_alpha_blend_factor = 0;
+        uint32_t alpha_blend_op = 0;
+        uint32_t color_write_mask = 0xF;
     };
 
     struct RasterizationState {
         bool depth_clamp_enable = false;
         bool rasterizer_discard_enable = false;
         enum class PolygonMode { Fill, Line, Point } polygon_mode = PolygonMode::Fill;
-        CullMode cull_mode = CullMode::Back;
-        FrontFace front_face = FrontFace::CounterClockwise;
+        uint32_t cull_mode = 2;
+        uint32_t front_face = 0;
         bool depth_bias_enable = false;
         float depth_bias_constant_factor = 0.0f;
         float depth_bias_clamp = 0.0f;
@@ -372,7 +382,7 @@ public:
     struct DepthStencilState {
         bool depth_test_enable = true;
         bool depth_write_enable = true;
-        CompareOp depth_compare_op = CompareOp::LessOrEqual;
+        uint32_t depth_compare_op = 3;
         bool depth_bounds_test_enable = false;
         float min_depth_bounds = 0.0f;
         float max_depth_bounds = 1.0f;
@@ -381,26 +391,127 @@ public:
 
     struct ColorBlendState {
         bool logic_op_enable = false;
-        enum class LogicOp { Clear, And, AndReverse, Copy, AndInvert, NoOp, Xor, Or, Nor, Equiv, Invert, AndReverse, CopyInverted, OrInvert, Nand, Set } logic_op = LogicOp::Copy;
+        uint32_t logic_op = 0;
+        struct ColorBlendAttachment {
+            bool blend_enable = false;
+            uint32_t src_color_blend_factor = 1;
+            uint32_t dst_color_blend_factor = 0;
+            uint32_t color_blend_op = 0;
+            uint32_t src_alpha_blend_factor = 1;
+            uint32_t dst_alpha_blend_factor = 0;
+            uint32_t alpha_blend_op = 0;
+            uint32_t color_write_mask = 0xF;
+        };
+        std::vector<ColorBlendAttachment> attachments;
+        float blend_constants[4] = {0.0f, 0.0f, 0.0f, 0.0f};
+    };
+
+    struct RasterizationState {
+        bool depth_clamp_enable = false;
+        bool rasterizer_discard_enable = false;
+        enum class PolygonMode { Fill, Line, Point } polygon_mode = PolygonMode::Fill;
+        uint32_t cull_mode = 2;
+        uint32_t front_face = 0;
+        bool depth_bias_enable = false;
+        float depth_bias_constant_factor = 0.0f;
+        float depth_bias_clamp = 0.0f;
+        float depth_bias_slope_factor = 0.0f;
+        float line_width = 1.0f;
+    };
+
+    struct MultisampleState {
+        bool sample_shading_enable = false;
+        float min_sample_shading = 1.0f;
+        uint32_t sample_count = 1;
+        bool alpha_to_coverage_enable = false;
+        bool alpha_to_one_enable = false;
+    };
+
+    struct DepthStencilState {
+        bool depth_test_enable = true;
+        bool depth_write_enable = true;
+        uint32_t depth_compare_op = 3;
+        bool depth_bounds_test_enable = false;
+        float min_depth_bounds = 0.0f;
+        float max_depth_bounds = 1.0f;
+        bool stencil_test_enable = false;
+    };
+
+    struct ColorBlendState {
+        bool logic_op_enable = false;
+        uint32_t logic_op = 0;
+        struct ColorBlendAttachment {
+            bool blend_enable = false;
+            uint32_t src_color_blend_factor = 1;
+            uint32_t dst_color_blend_factor = 0;
+            uint32_t color_blend_op = 0;
+            uint32_t src_alpha_blend_factor = 1;
+            uint32_t dst_alpha_blend_factor = 0;
+            uint32_t alpha_blend_op = 0;
+            uint32_t color_write_mask = 0xF;
+        };
         std::vector<ColorBlendAttachment> attachments;
         float blend_constants[4] = {0.0f, 0.0f, 0.0f, 0.0f};
     };
 
     struct GraphicsDesc {
-        std::vector<GPUShaderModule*> shader_modules;
-        VertexInput vertex_input;
-        PrimitiveTopology topology = PrimitiveTopology::TriangleList;
-        RasterizationState rasterization;
-        MultisampleState multisample;
-        DepthStencilState depth_stencil;
-        ColorBlendState color_blend;
+        std::vector<void*> shader_modules;
+        struct VertexInput {
+            struct Attribute {
+                uint32_t location = 0;
+                uint32_t binding = 0;
+                uint32_t format = 3;
+                uint32_t offset = 0;
+            };
+            struct Binding {
+                uint32_t binding = 0;
+                uint32_t stride = 0;
+                enum class InputRate { Vertex, Instance } input_rate = InputRate::Vertex;
+            };
+            std::vector<Attribute> attributes;
+            std::vector<Binding> bindings;
+        } vertex_input;
+        struct RasterizationState {
+            bool depth_clamp_enable = false;
+            bool rasterizer_discard_enable = false;
+            enum class PolygonMode { Fill, Line, Point } polygon_mode = PolygonMode::Fill;
+            uint32_t cull_mode = 2;
+            uint32_t front_face = 0;
+            bool depth_bias_enable = false;
+            float depth_bias_constant_factor = 0.0f;
+            float depth_bias_clamp = 0.0f;
+            float depth_bias_slope_factor = 0.0f;
+            float line_width = 1.0f;
+        } rasterization;
+        struct MultisampleState {
+            bool sample_shading_enable = false;
+            float min_sample_shading = 1.0f;
+            uint32_t sample_count = 1;
+            bool alpha_to_coverage_enable = false;
+            bool alpha_to_one_enable = false;
+        } multisample;
+        struct DepthStencilState {
+            bool depth_test_enable = true;
+            bool depth_write_enable = true;
+            uint32_t depth_compare_op = 3;
+            bool depth_bounds_test_enable = false;
+            float min_depth_bounds = 0.0f;
+            float max_depth_bounds = 1.0f;
+            bool stencil_test_enable = false;
+        } depth_stencil;
+        struct ColorBlendState {
+            bool logic_op_enable = false;
+            uint32_t logic_op = 0;
+            std::vector<void*> attachments;
+            float blend_constants[4] = {0.0f, 0.0f, 0.0f, 0.0f};
+        } color_blend;
         uint32_t subpass = 0;
-    };
+    } graphics;
 
     struct ComputeDesc {
-        GPUShaderModule* shader_module = nullptr;
+        void* shader_module = nullptr;
         std::string entry_point = "main";
-    };
+    } compute;
 
     virtual ~GPUPipeline() = default;
 };
@@ -417,8 +528,8 @@ public:
 
     // Render pass
     struct RenderPassBeginInfo {
-        GPUTexture* color_attachments[8] = {nullptr};
-        GPUTexture* depth_stencil = nullptr;
+        void* color_attachments[8] = {nullptr};
+        void* depth_stencil = nullptr;
         uint32_t width = 0;
         uint32_t height = 0;
         uint32_t layers = 1;
@@ -433,46 +544,46 @@ public:
     virtual void end_render_pass() = 0;
 
     // Pipeline
-    virtual void bind_pipeline(GPUPipeline* pipeline) = 0;
-    virtual void bind_vertex_buffers(uint32_t first_binding, uint32_t binding_count, GPUBuffer** buffers, uint64_t* offsets) = 0;
-    virtual void bind_index_buffer(GPUBuffer* buffer, uint64_t offset, uint32_t index_type) = 0;
-    virtual void bind_descriptor_sets(uint32_t first_set, uint32_t set_count, /*descriptor sets*/ void** sets, uint32_t dynamic_offset_count = 0, const uint32_t* dynamic_offsets = nullptr) = 0;
+    virtual void bind_pipeline(void* pipeline) = 0;
+    virtual void bind_vertex_buffers(uint32_t first_binding, uint32_t binding_count, void** buffers, uint64_t* offsets) = 0;
+    virtual void bind_index_buffer(void* buffer, uint64_t offset, uint32_t index_type) = 0;
+    virtual void bind_descriptor_sets(uint32_t first_set, uint32_t set_count, void** sets, uint32_t dynamic_offset_count = 0, const uint32_t* dynamic_offsets = nullptr) = 0;
 
     // Draw
     virtual void draw(uint32_t vertex_count, uint32_t instance_count, uint32_t first_vertex = 0, uint32_t first_instance = 0) = 0;
     virtual void draw_indexed(uint32_t index_count, uint32_t instance_count, uint32_t first_index = 0, int32_t vertex_offset = 0, uint32_t first_instance = 0) = 0;
-    virtual void draw_indirect(GPUBuffer* buffer, uint64_t offset, uint32_t draw_count, uint32_t stride) = 0;
-    virtual void draw_indexed_indirect(GPUBuffer* buffer, uint64_t offset, uint32_t draw_count, uint32_t stride) = 0;
+    virtual void draw_indirect(void* buffer, uint64_t offset, uint32_t draw_count, uint32_t stride) = 0;
+    virtual void draw_indexed_indirect(void* buffer, uint64_t offset, uint32_t draw_count, uint32_t stride) = 0;
 
     // Dispatch
     virtual void dispatch(uint32_t group_count_x, uint32_t group_count_y, uint32_t group_count_z) = 0;
-    virtual void dispatch_indirect(GPUBuffer* buffer, uint64_t offset) = 0;
+    virtual void dispatch_indirect(void* buffer, uint64_t offset) = 0;
 
     // Barriers
     struct BufferMemoryBarrier {
-        GPUBuffer* buffer = nullptr;
+        void* buffer = nullptr;
         uint64_t offset = 0;
         uint64_t size = UINT64_MAX;
         uint32_t src_access = 0;
         uint32_t dst_access = 0;
     };
     struct TextureMemoryBarrier {
-        GPUTexture* texture = nullptr;
-        TextureUsage old_usage = TextureUsage::None;
-        TextureUsage new_usage = TextureUsage::None;
+        void* texture = nullptr;
+        uint32_t old_usage = 0;
+        uint32_t new_usage = 0;
         uint32_t base_mip_level = 0;
         uint32_t level_count = 1;
         uint32_t base_array_layer = 0;
         uint32_t layer_count = 1;
     };
-    virtual void pipeline_barrier(uint32_t src_stage, uint32_t dst_stage, uint32_t dependency_flags, uint32_t buffer_barrier_count, const BufferMemoryBarrier* buffer_barriers, uint32_t texture_barrier_count, const TextureMemoryBarrier* texture_barriers) = 0;
+    virtual void pipeline_barrier(uint32_t src_stage, uint32_t dst_stage, uint32_t dependency_flags, uint32_t buffer_barrier_count, const void* buffer_barriers, uint32_t texture_barrier_count, const void* texture_barriers) = 0;
 
     // Copy commands
-    virtual void copy_buffer_to_buffer(GPUBuffer* src, uint64_t src_offset, GPUBuffer* dst, uint64_t dst_offset, uint64_t size) = 0;
-    virtual void copy_buffer_to_texture(GPUBuffer* src, uint64_t offset, GPUTexture* dst, uint32_t mip_level, uint32_t array_layer, uint32_t width, uint32_t height, uint32_t depth) = 0;
-    virtual void copy_texture_to_buffer(GPUTexture* src, uint32_t mip_level, uint32_t array_layer, GPUBuffer* dst, uint64_t offset, uint32_t width, uint32_t height, uint32_t depth) = 0;
-    virtual void copy_texture_to_texture(GPUTexture* src, uint32_t src_mip, uint32_t src_layer, GPUTexture* dst, uint32_t dst_mip, uint32_t dst_layer, uint32_t width, uint32_t height, uint32_t depth) = 0;
-    virtual void blit_texture(GPUTexture* src, uint32_t src_mip, uint32_t src_layer, GPUTexture* dst, uint32_t dst_mip, uint32_t dst_layer, uint32_t width, uint32_t height, uint32_t depth, Filter filter) = 0;
+    virtual void copy_buffer_to_buffer(void* src, uint64_t src_offset, void* dst, uint64_t dst_offset, uint64_t size) = 0;
+    virtual void copy_buffer_to_texture(void* src, uint64_t offset, void* dst, uint32_t mip_level, uint32_t array_layer, uint32_t width, uint32_t height, uint32_t depth) = 0;
+    virtual void copy_texture_to_buffer(void* src, uint32_t mip_level, uint32_t array_layer, void* dst, uint64_t offset, uint32_t width, uint32_t height, uint32_t depth) = 0;
+    virtual void copy_texture_to_texture(void* src, uint32_t src_mip, uint32_t src_layer, void* dst, uint32_t dst_mip, uint32_t dst_layer, uint32_t width, uint32_t height, uint32_t depth) = 0;
+    virtual void blit_texture(void* src, uint32_t src_mip, uint32_t src_layer, void* dst, uint32_t dst_mip, uint32_t dst_layer, uint32_t width, uint32_t height, uint32_t depth, int filter) = 0;
 
     // Queries
     virtual void write_timestamp(uint32_t query_pool, uint32_t query) = 0;
