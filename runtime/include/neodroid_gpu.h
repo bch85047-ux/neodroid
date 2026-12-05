@@ -20,7 +20,7 @@ enum class GPUBackend {
     Vulkan = 2,
 };
 
-// Pixel formats
+// Pixel formats (unique values)
 enum class PixelFormat : uint32_t {
     Unknown = 0,
     R8_UNORM = 1,
@@ -33,10 +33,10 @@ enum class PixelFormat : uint32_t {
     RGBA16_FLOAT = 12,
     R32_FLOAT = 20,
     RG32_FLOAT = 21,
-    RGBA16_FLOAT = 12,
+    RGBA16_FLOAT = 13,
     R32_FLOAT = 20,
     RG32_FLOAT = 21,
-    RGBA32_FLOAT = 12,
+    RGBA32_FLOAT = 14,
     D24_UNORM_S8_UINT = 30,
     D32_FLOAT = 31,
 };
@@ -417,150 +417,6 @@ public:
         float depth_bias_clamp = 0.0f;
         float depth_bias_slope_factor = 0.0f;
         float line_width = 1.0f;
-    };
-
-    struct MultisampleState {
-        bool sample_shading_enable = false;
-        float min_sample_shading = 1.0f;
-        uint32_t sample_count = 1;
-        bool alpha_to_coverage_enable = false;
-        bool alpha_to_one_enable = false;
-    };
-
-    struct DepthStencilState {
-        bool depth_test_enable = true;
-        bool depth_write_enable = true;
-        uint32_t depth_compare_op = 3;
-        bool depth_bounds_test_enable = false;
-        float min_depth_bounds = 0.0f;
-        float max_depth_bounds = 1.0f;
-        bool stencil_test_enable = false;
-    };
-
-    struct ColorBlendState {
-        bool logic_op_enable = false;
-        uint32_t logic_op = 0;
-        struct ColorBlendAttachment {
-            bool blend_enable = false;
-            uint32_t src_color_blend_factor = 1;
-            uint32_t dst_color_blend_factor = 0;
-            uint32_t color_blend_op = 0;
-            uint32_t src_alpha_blend_factor = 1;
-            uint32_t dst_alpha_blend_factor = 0;
-            uint32_t alpha_blend_op = 0;
-            uint32_t color_write_mask = 0xF;
-        };
-        std::vector<void*> attachments;
-        float blend_constants[4] = {0.0f, 0.0f, 0.0f, 0.0f};
-    };
-
-    struct RasterizationState {
-        bool depth_clamp_enable = false;
-        bool rasterizer_discard_enable = false;
-        enum class PolygonMode { Fill, Line, Point } polygon_mode = PolygonMode::Fill;
-        uint32_t cull_mode = 2;
-        uint32_t front_face = 0;
-        bool depth_bias_enable = false;
-        float depth_bias_constant_factor = 0.0f;
-        float depth_bias_clamp = 0.0f;
-        float depth_bias_slope_factor = 0.0f;
-        float line_width = 1.0f;
-    };
-
-    struct MultisampleState {
-        bool sample_shading_enable = false;
-        float min_sample_shading = 1.0f;
-        uint32_t sample_count = 1;
-        bool alpha_to_coverage_enable = false;
-        bool alpha_to_one_enable = false;
-    };
-
-    struct DepthStencilState {
-        bool depth_test_enable = true;
-        bool depth_write_enable = true;
-        uint32_t depth_compare_op = 3;
-        bool depth_bounds_test_enable = false;
-        float min_depth_bounds = 0.0f;
-        float max_depth_bounds = 1.0f;
-        bool stencil_test_enable = false;
-    };
-
-    struct ColorBlendState {
-        bool logic_op_enable = false;
-        uint32_t logic_op = 0;
-        struct ColorBlendAttachment {
-            bool blend_enable = false;
-            uint32_t src_color_blend_factor = 1;
-            uint32_t dst_color_blend_factor = 0;
-            uint32_t color_blend_op = 0;
-            uint32_t src_alpha_blend_factor = 1;
-            uint32_t dst_alpha_blend_factor = 0;
-            uint32_t alpha_blend_op = 0;
-            uint32_t color_write_mask = 0xF;
-        };
-        std::vector<void*> attachments;
-        float blend_constants[4] = {0.0f, 0.0f, 0.0f, 0.0f};
-    };
-
-    struct RasterizationState {
-        bool depth_clamp_enable = false;
-        bool rasterizer_discard_enable = false;
-        enum class PolygonMode { Fill, Line, Point } polygon_mode = PolygonMode::Fill;
-        uint32_t cull_mode = 2;
-        uint32_t front_face = 0;
-        bool depth_bias_enable = false;
-        float depth_bias_constant_factor = 0.0f;
-        float depth_bias_clamp = 0.0f;
-        float depth_bias_slope_factor = 0.0f;
-        float line_width = 1.0f;
-    };
-
-    struct MultisampleState {
-        bool sample_shading_enable = false;
-        float min_sample_shading = 1.0f;
-        uint32_t sample_count = 1;
-        bool alpha_to_coverage_enable = false;
-        bool alpha_to_one_enable = false;
-    };
-
-    struct DepthStencilState {
-        bool depth_test_enable = true;
-        bool depth_write_enable = true;
-        uint32_t depth_compare_op = 3;
-        bool depth_bounds_test_enable = false;
-        float min_depth_bounds = 0.0f;
-        float max_depth_bounds = 1.0f;
-        bool stencil_test_enable = false;
-    };
-
-    struct ColorBlendState {
-        bool logic_op_enable = false;
-        uint32_t logic_op = 0;
-        struct ColorBlendAttachment {
-            bool blend_enable = false;
-            uint32_t src_color_blend_factor = 1;
-            uint32_t dst_color_blend_factor = 0;
-            uint32_t color_blend_op = 0;
-            uint32_t src_alpha_blend_factor = 1;
-            uint32_t dst_alpha_blend_factor = 0;
-            uint32_t alpha_blend_op = 0;
-            uint32_t color_write_mask = 0xF;
-        };
-        std::vector<void*> attachments;
-        float blend_constants[4] = {0.0f, 0.0f, 0.0f, 0.0f};
-    };
-
-    struct RasterizationState {
-        bool depth_clamp_enable = false;
-        bool rasterizer_discard_enable = false;
-        enum class PolygonMode { Fill, Line, Point } polygon_mode = PolygonMode::Fill;
-        uint32_t cull_mode = 2;
-        uint32_t front_face = 0;
-        bool depth_bias_enable = false;
-        float depth_bias_constant_factor = 0.0f;
-        float depth_bias_clamp = 0.0f;
-        float depth_bias_slope_factor = 0.0f;
-        float line_width = 1.0f;
     } rasterization;
     struct MultisampleState {
         bool sample_shading_enable = false;
@@ -673,7 +529,7 @@ public:
     virtual void copy_texture_to_buffer(void* src, uint32_t mip_level, uint32_t array_layer, void* dst, uint64_t offset, uint32_t width, uint32_t height, uint32_t depth) = 0;
     virtual void copy_texture_to_texture(void* src, uint32_t src_mip, uint32_t src_layer, void* dst, uint32_t dst_mip, uint32_t dst_layer, uint32_t width, uint32_t height, uint32_t depth) = 0;
     virtual void copy_texture_to_texture(void* src, uint32_t src_mip, uint32_t src_layer, void* dst, uint32_t dst_mip, uint32_t dst_layer, uint32_t width, uint32_t height, uint32_t depth) = 0;
-    virtual void blit_texture(void* src, uint32_t src_mip, uint32_t src_layer, void* dst, uint32_t dst_mip, uint32_t dst_layer, uint32_t width, uint32_t height, uint32_t depth, int filter) = 0;
+    virtual void blit_texture(void* src, uint32_t src_mip, uint32_t src_layer, void* dst, uint32_t dst_mip, uint32_t dst_layer, uint32_t width, uint32_t height, uint32_t depth, int filter) = 0.
 
     // Queries
     virtual void write_timestamp(uint32_t query_pool, uint32_t query) = 0;
