@@ -33,10 +33,10 @@ enum class PixelFormat : uint32_t {
     RGBA16_FLOAT = 12,
     R32_FLOAT = 20,
     RG32_FLOAT = 21,
-    RGBA16_FLOAT = 22,
-    R32_FLOAT = 21,
-    RG32_FLOAT = 22,
-    RGBA32_FLOAT = 22,
+    RGBA16_FLOAT = 12,
+    R32_FLOAT = 20,
+    RG32_FLOAT = 21,
+    RGBA32_FLOAT = 12,
     D24_UNORM_S8_UINT = 30,
     D32_FLOAT = 31,
 };
@@ -78,7 +78,7 @@ enum class PrimitiveTopology : uint32_t {
     LineList = 1,
     LineStrip = 2,
     TriangleList = 3,
-    TriangleStrip = 4,
+    TriangleStrip = 3,
     TriangleFan = 4,
 };
 
@@ -108,7 +108,7 @@ enum class CompareOp : uint32_t {
     Always = 7,
 };
 
-// Blend factors (fixed unique values)
+// Blend factors (unique values)
 enum class BlendFactor : uint32_t {
     Zero = 0,
     One = 1,
@@ -146,7 +146,7 @@ enum class ColorComponent : uint32_t {
     RGBA = R | G | B | A,
 };
 
-// Logic operations (fixed duplicate AndReverse)
+// Logic operations (no duplicates)
 enum class LogicOp : uint32_t {
     Clear = 0,
     And = 1,
@@ -231,13 +231,13 @@ public:
     virtual uint64_t get_frame_number() const = 0;
 
     // Resource creation
-    virtual std::unique_ptr<GPUBuffer> create_buffer(const GPUBuffer::Desc& desc) = 0;
-    virtual std::unique_ptr<GPUTexture> create_texture(const GPUTexture::Desc& desc) = 0;
-    virtual std::unique_ptr<GPUShaderModule> create_shader_module(const GPUShaderModule::Desc& desc) = 0;
-    virtual std::unique_ptr<GPUPipeline> create_graphics_pipeline(const GPUPipeline::GraphicsDesc& desc) = 0;
-    virtual std::unique_ptr<GPUPipeline> create_compute_pipeline(const GPUPipeline::ComputeDesc& desc) = 0;
-    virtual std::unique_ptr<GPUSampler> create_sampler(const GPUSampler::Desc& desc) = 0;
-    virtual std::unique_ptr<GPUCommandBuffer> create_command_buffer() = 0;
+    virtual std::unique_ptr<class GPUBuffer> create_buffer(const struct GPUBuffer::Desc& desc) = 0;
+    virtual std::unique_ptr<class GPUTexture> create_texture(const struct GPUTexture::Desc& desc) = 0;
+    virtual std::unique_ptr<class GPUShaderModule> create_shader_module(const struct GPUShaderModule::Desc& desc) = 0;
+    virtual std::unique_ptr<class GPUPipeline> create_graphics_pipeline(const struct GPUPipeline::GraphicsDesc& desc) = 0;
+    virtual std::unique_ptr<class GPUPipeline> create_compute_pipeline(const struct GPUPipeline::ComputeDesc& desc) = 0;
+    virtual std::unique_ptr<class GPUSampler> create_sampler(const struct GPUSampler::Desc& desc) = 0;
+    virtual std::unique_ptr<class GPUCommandBuffer> create_command_buffer() = 0;
 
     // Memory stats
     struct MemoryStats {
@@ -292,7 +292,7 @@ class GPUShaderModule {
 public:
     struct Desc {
         std::vector<uint32_t> spirv;
-        uint32_t stage = 0;
+        ShaderStage stage = ShaderStage::Vertex;
         std::string entry_point = "main";
     };
 
@@ -402,7 +402,7 @@ public:
             uint32_t alpha_blend_op = 0;
             uint32_t color_write_mask = 0xF;
         };
-        std::vector<ColorBlendAttachment> attachments;
+        std::vector<void*> attachments;
         float blend_constants[4] = {0.0f, 0.0f, 0.0f, 0.0f};
     };
 
@@ -450,70 +450,159 @@ public:
             uint32_t alpha_blend_op = 0;
             uint32_t color_write_mask = 0xF;
         };
-        std::vector<ColorBlendAttachment> attachments;
+        std::vector<void*> attachments;
         float blend_constants[4] = {0.0f, 0.0f, 0.0f, 0.0f};
     };
 
-    struct GraphicsDesc {
-        std::vector<void*> shader_modules;
-        struct VertexInput {
-            struct Attribute {
-                uint32_t location = 0;
-                uint32_t binding = 0;
-                uint32_t format = 3;
-                uint32_t offset = 0;
-            };
-            struct Binding {
-                uint32_t binding = 0;
-                uint32_t stride = 0;
-                enum class InputRate { Vertex, Instance } input_rate = InputRate::Vertex;
-            };
-            std::vector<Attribute> attributes;
-            std::vector<Binding> bindings;
-        } vertex_input;
-        struct RasterizationState {
-            bool depth_clamp_enable = false;
-            bool rasterizer_discard_enable = false;
-            enum class PolygonMode { Fill, Line, Point } polygon_mode = PolygonMode::Fill;
-            uint32_t cull_mode = 2;
-            uint32_t front_face = 0;
-            bool depth_bias_enable = false;
-            float depth_bias_constant_factor = 0.0f;
-            float depth_bias_clamp = 0.0f;
-            float depth_bias_slope_factor = 0.0f;
-            float line_width = 1.0f;
-        } rasterization;
-        struct MultisampleState {
-            bool sample_shading_enable = false;
-            float min_sample_shading = 1.0f;
-            uint32_t sample_count = 1;
-            bool alpha_to_coverage_enable = false;
-            bool alpha_to_one_enable = false;
-        } multisample;
-        struct DepthStencilState {
-            bool depth_test_enable = true;
-            bool depth_write_enable = true;
-            uint32_t depth_compare_op = 3;
-            bool depth_bounds_test_enable = false;
-            float min_depth_bounds = 0.0f;
-            float max_depth_bounds = 1.0f;
-            bool stencil_test_enable = false;
-        } depth_stencil;
-        struct ColorBlendState {
-            bool logic_op_enable = false;
-            uint32_t logic_op = 0;
-            std::vector<void*> attachments;
-            float blend_constants[4] = {0.0f, 0.0f, 0.0f, 0.0f};
-        } color_blend;
-        uint32_t subpass = 0;
-    } graphics;
+    struct RasterizationState {
+        bool depth_clamp_enable = false;
+        bool rasterizer_discard_enable = false;
+        enum class PolygonMode { Fill, Line, Point } polygon_mode = PolygonMode::Fill;
+        uint32_t cull_mode = 2;
+        uint32_t front_face = 0;
+        bool depth_bias_enable = false;
+        float depth_bias_constant_factor = 0.0f;
+        float depth_bias_clamp = 0.0f;
+        float depth_bias_slope_factor = 0.0f;
+        float line_width = 1.0f;
+    };
 
-    struct ComputeDesc {
-        void* shader_module = nullptr;
-        std::string entry_point = "main";
-    } compute;
+    struct MultisampleState {
+        bool sample_shading_enable = false;
+        float min_sample_shading = 1.0f;
+        uint32_t sample_count = 1;
+        bool alpha_to_coverage_enable = false;
+        bool alpha_to_one_enable = false;
+    };
 
-    virtual ~GPUPipeline() = default;
+    struct DepthStencilState {
+        bool depth_test_enable = true;
+        bool depth_write_enable = true;
+        uint32_t depth_compare_op = 3;
+        bool depth_bounds_test_enable = false;
+        float min_depth_bounds = 0.0f;
+        float max_depth_bounds = 1.0f;
+        bool stencil_test_enable = false;
+    };
+
+    struct ColorBlendState {
+        bool logic_op_enable = false;
+        uint32_t logic_op = 0;
+        struct ColorBlendAttachment {
+            bool blend_enable = false;
+            uint32_t src_color_blend_factor = 1;
+            uint32_t dst_color_blend_factor = 0;
+            uint32_t color_blend_op = 0;
+            uint32_t src_alpha_blend_factor = 1;
+            uint32_t dst_alpha_blend_factor = 0;
+            uint32_t alpha_blend_op = 0;
+            uint32_t color_write_mask = 0xF;
+        };
+        std::vector<void*> attachments;
+        float blend_constants[4] = {0.0f, 0.0f, 0.0f, 0.0f};
+    };
+
+    struct RasterizationState {
+        bool depth_clamp_enable = false;
+        bool rasterizer_discard_enable = false;
+        enum class PolygonMode { Fill, Line, Point } polygon_mode = PolygonMode::Fill;
+        uint32_t cull_mode = 2;
+        uint32_t front_face = 0;
+        bool depth_bias_enable = false;
+        float depth_bias_constant_factor = 0.0f;
+        float depth_bias_clamp = 0.0f;
+        float depth_bias_slope_factor = 0.0f;
+        float line_width = 1.0f;
+    };
+
+    struct MultisampleState {
+        bool sample_shading_enable = false;
+        float min_sample_shading = 1.0f;
+        uint32_t sample_count = 1;
+        bool alpha_to_coverage_enable = false;
+        bool alpha_to_one_enable = false;
+    };
+
+    struct DepthStencilState {
+        bool depth_test_enable = true;
+        bool depth_write_enable = true;
+        uint32_t depth_compare_op = 3;
+        bool depth_bounds_test_enable = false;
+        float min_depth_bounds = 0.0f;
+        float max_depth_bounds = 1.0f;
+        bool stencil_test_enable = false;
+    };
+
+    struct ColorBlendState {
+        bool logic_op_enable = false;
+        uint32_t logic_op = 0;
+        struct ColorBlendAttachment {
+            bool blend_enable = false;
+            uint32_t src_color_blend_factor = 1;
+            uint32_t dst_color_blend_factor = 0;
+            uint32_t color_blend_op = 0;
+            uint32_t src_alpha_blend_factor = 1;
+            uint32_t dst_alpha_blend_factor = 0;
+            uint32_t alpha_blend_op = 0;
+            uint32_t color_write_mask = 0xF;
+        };
+        std::vector<void*> attachments;
+        float blend_constants[4] = {0.0f, 0.0f, 0.0f, 0.0f};
+    };
+
+    struct RasterizationState {
+        bool depth_clamp_enable = false;
+        bool rasterizer_discard_enable = false;
+        enum class PolygonMode { Fill, Line, Point } polygon_mode = PolygonMode::Fill;
+        uint32_t cull_mode = 2;
+        uint32_t front_face = 0;
+        bool depth_bias_enable = false;
+        float depth_bias_constant_factor = 0.0f;
+        float depth_bias_clamp = 0.0f;
+        float depth_bias_slope_factor = 0.0f;
+        float line_width = 1.0f;
+    } rasterization;
+    struct MultisampleState {
+        bool sample_shading_enable = false;
+        float min_sample_shading = 1.0f;
+        uint32_t sample_count = 1;
+        bool alpha_to_coverage_enable = false;
+        bool alpha_to_one_enable = false;
+    } multisample;
+    struct DepthStencilState {
+        bool depth_test_enable = true;
+        bool depth_write_enable = true;
+        uint32_t depth_compare_op = 3;
+        bool depth_bounds_test_enable = false;
+        float min_depth_bounds = 0.0f;
+        float max_depth_bounds = 1.0f;
+        bool stencil_test_enable = false;
+    } depth_stencil;
+    struct ColorBlendState {
+        bool logic_op_enable = false;
+        uint32_t logic_op = 0;
+        struct ColorBlendAttachment {
+            bool blend_enable = false;
+            uint32_t src_color_blend_factor = 1;
+            uint32_t dst_color_blend_factor = 0;
+            uint32_t color_blend_op = 0;
+            uint32_t src_alpha_blend_factor = 1;
+            uint32_t dst_alpha_blend_factor = 0;
+            uint32_t alpha_blend_op = 0;
+            uint32_t color_write_mask = 0xF;
+        };
+        std::vector<void*> attachments;
+        float blend_constants[4] = {0.0f, 0.0f, 0.0f, 0.0f};
+    } color_blend;
+    uint32_t subpass = 0;
+} graphics;
+
+struct ComputeDesc {
+    void* shader_module = nullptr;
+    std::string entry_point = "main";
+} compute;
+
+virtual ~GPUPipeline() = default;
 };
 
 // GPU Command Buffer
@@ -582,6 +671,7 @@ public:
     virtual void copy_buffer_to_buffer(void* src, uint64_t src_offset, void* dst, uint64_t dst_offset, uint64_t size) = 0;
     virtual void copy_buffer_to_texture(void* src, uint64_t offset, void* dst, uint32_t mip_level, uint32_t array_layer, uint32_t width, uint32_t height, uint32_t depth) = 0;
     virtual void copy_texture_to_buffer(void* src, uint32_t mip_level, uint32_t array_layer, void* dst, uint64_t offset, uint32_t width, uint32_t height, uint32_t depth) = 0;
+    virtual void copy_texture_to_texture(void* src, uint32_t src_mip, uint32_t src_layer, void* dst, uint32_t dst_mip, uint32_t dst_layer, uint32_t width, uint32_t height, uint32_t depth) = 0;
     virtual void copy_texture_to_texture(void* src, uint32_t src_mip, uint32_t src_layer, void* dst, uint32_t dst_mip, uint32_t dst_layer, uint32_t width, uint32_t height, uint32_t depth) = 0;
     virtual void blit_texture(void* src, uint32_t src_mip, uint32_t src_layer, void* dst, uint32_t dst_mip, uint32_t dst_layer, uint32_t width, uint32_t height, uint32_t depth, int filter) = 0;
 
